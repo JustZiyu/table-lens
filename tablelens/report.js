@@ -33,7 +33,6 @@ function overview() {
   $("file").textContent = report.file;
   $("encoding").textContent = report.encoding.toUpperCase();
   $("delimiter").textContent = "分隔符 · " + (names[report.delimiter] || report.delimiter);
-  $("ring").style.setProperty("--portion", rows ? 100 * (rows - affected) / rows + "%" : "0%");
   $("rate").textContent = ratio(rows - affected);
   $("clean").textContent = fmt(affected) + " 行需检查";
   $("rows").textContent = fmt(rows);
@@ -41,7 +40,7 @@ function overview() {
   $("missing").textContent = fmt(report.missing);
   $("incomplete").textContent = "涉及 " + fmt(columns.filter(c => c.missing).length) + " 个字段";
   $("duplicates").textContent = fmt(report.duplicates);
-  $("issue-count").textContent = fmt(issues.length);
+  $("issue-count").textContent = fmt(issues.length) + " 项";
   $("print").onclick = () => window.print();
 }
 
@@ -56,7 +55,7 @@ function bar(value) {
 function histogram(stats) {
   const { counts, edges } = stats;
   const chart = el("div", undefined, "histogram");
-  const caption = el("div", "各区间记录数 · 最后一区间包含右端点", "caption");
+  const caption = el("div", "点击柱形查看区间和记录数", "caption");
   const max = Math.max(...counts);
   counts.forEach((count, i) => {
     const col = el("button", undefined, "bin");
@@ -102,9 +101,9 @@ function showDetail(column) {
   detail.replaceChildren(heading);
 
   const stats = column.numeric;
-  const text = stats ? "数值分布" : "常见取值 · 最多 5 项";
+  const text = stats ? "数值分布" : "常见取值";
   const size = rows - column.missing - (stats ? column.invalid : 0);
-  detail.append(el("div", text + "　/　" + fmt(size) + " 条", "subtitle"));
+  heading.append(el("span", text + "，共 " + fmt(size) + " 条", "subtitle"));
   if (stats) {
     detail.append(...histogram(stats));
     const metrics = el("div", undefined, "stats");
@@ -121,7 +120,7 @@ function showDetail(column) {
   const footer = el("div", undefined, "detail-footer");
   footer.append(el("span", fmt(column.missing) + " 个缺失 · " + fmt(column.invalid) + " 个类型异常"));
   if (column.missing || column.invalid) {
-    const inspect = el("button", "查看问题 →");
+    const inspect = el("button", "查看问题");
     inspect.onclick = () => {
       $("column").value = column.name;
       $("kind").value = "";
