@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>TableLens · 数据质量报告</title>
+  <style>:root {
+  --ink: #122f32;
+  --teal: #006a62;
+  --dark: #103f40;
+  --muted: #526768;
+  --paper: #fff;
+  --page: #f3f6f4;
+  --line: #dce5e2;
+  --tint: #e4f5ef;
+  --accent: #c3f174;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--page);
+  font: 15px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button, input, select { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button {
+  background: none;
+  border: none;
+  min-height: 44px;
+  padding: 0;
+}
+button:disabled { opacity: .48; cursor: default; }
+:focus-visible { outline: 3px solid #2878c6; outline-offset: -3px; }
+a { color: inherit; text-decoration: none; }
+svg { flex-shrink: 0; width: 18px; height: 18px; }
+h1, h2, h3, p { margin: 0; }
+h1, h3, td, strong { overflow-wrap: anywhere; }
+h1 { font-size: clamp(26px, 3.8vw, 36px); letter-spacing: -.035em; line-height: 1.24; }
+h2 { font-size: 21px; }
+h3 { font-size: 20px; }
+.wrap { width: min(1152px, 92%); margin: 0 auto; }
+header { background: #102f31; color: white; }
+.topbar, .brand, nav, #print, .heading, .meta, .section-title, .search, .complete,
+.detail-title, .detail-footer, .axis, .pager, .filters, .filters label {
+  display: flex;
+  align-items: center;
+}
+.topbar { min-height: 68px; gap: 48px; }
+.brand { gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -.7px; }
+.brand svg { width: 30px; height: 30px; color: var(--accent); }
+nav { gap: 30px; font-size: 14px; color: #d7ebe5; }
+nav a { padding-block: 12px; }
+nav a:hover, #print:hover { color: var(--accent); }
+#print { margin-left: auto; font-size: 14px; gap: 7px; }
+.heading { margin: 30px 0 22px; gap: 16px; justify-content: space-between; }
+.eyebrow {
+  color: var(--teal);
+  letter-spacing: .12em;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 5px;
+}
+.meta { flex-shrink: 0; gap: 14px; font-size: 13px; color: var(--muted); }
+.meta span + span { padding-left: 14px; border-left: 1px solid #bac9c6; }
+.card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 15px;
+  box-shadow: 0 3px 6px #0f373004;
+}
+.summary { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+.metric { padding: 23px 10% 22px; position: relative; }
+.metric:nth-child(n+3)::before {
+  content: "";
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 0;
+  border-left: 1px solid var(--line);
+}
+.metric span { font-size: 14px; }
+.metric strong { font-size: 34px; letter-spacing: -1px; display: block; line-height: 1.4; }
+.metric small, .hint, .caption, footer, .subtitle {
+  font-size: 13px;
+  color: var(--muted);
+}
+.metric.primary {
+  background: var(--dark);
+  color: white;
+  padding-inline: 8%;
+  display: flex;
+  align-items: center;
+  gap: 9%;
+}
+.primary small { color: #c8dedb; }
+.ring {
+  width: min(40%, 88px);
+  aspect-ratio: 1;
+  background: conic-gradient(var(--accent) var(--portion), #376765 0);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ring::before {
+  content: "";
+  width: 75%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dark);
+}
+section { scroll-margin-top: 20px; }
+.section-title { margin: 27px 0 13px; justify-content: space-between; gap: 12px; }
+.search { position: relative; }
+.search svg { position: absolute; left: 13px; color: var(--muted); pointer-events: none; }
+.search input, select {
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid #c9d6d3;
+  min-height: 44px;
+  font-size: 14px;
+}
+.search input { padding: 6px 12px 6px 39px; width: 200px; }
+.search input::placeholder { color: var(--muted); }
+.panels { display: grid; grid-template-columns: 1.42fr 1fr; gap: 18px; }
+.grid-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(68px, .75fr) 1.1fr minmax(56px, .55fr);
+  gap: 16px;
+  align-items: center;
+  text-align: left;
+  padding: 0 24px;
+}
+.grid-row > :last-child { text-align: right; }
+.field-header, th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  background: #fafbfa;
+}
+.field-header { height: 44px; }
+#field-list { max-height: 380px; overflow-y: auto; }
+.field {
+  width: 100%;
+  border-top: 1px solid #e8efed;
+  min-height: 52px;
+  font-size: 14px;
+}
+.field:hover { background: #f2f9f6; }
+.field[aria-pressed=true] {
+  box-shadow: inset 4px 0 0 var(--teal);
+  background: var(--tint);
+  color: var(--dark);
+  font-weight: 650;
+}
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag {
+  display: inline-block;
+  justify-self: start;
+  flex: none;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 6px;
+  background: #eef1f3;
+  color: #455566;
+}
+.number { background: #d6efee; color: #00625f; }
+.text, .duplicate { background: #edeafb; color: #56409b; }
+.boolean { background: #e3f3d9; color: #356022; }
+.date { background: #e5eeff; color: #28559e; }
+.missing { background: #fff1d2; color: #844d00; }
+.width, .type { background: #fce7e0; color: #a13820; }
+.complete { gap: 8px; justify-content: space-between; font-size: 13px; }
+.complete > :last-child { min-width: 47px; text-align: right; }
+.track { background: #e3eae9; height: 6px; border-radius: 5px; flex: 1; }
+.track span { display: block; height: 100%; background: #16887b; border-radius: 5px; }
+#detail { padding: 21px 24px 6px; display: flex; flex-direction: column; min-width: 0; }
+.detail-title { gap: 10px; }
+.subtitle { margin-top: 5px; }
+.histogram {
+  display: flex;
+  align-items: stretch;
+  gap: 2.2%;
+  height: 144px;
+  margin: 10px 0 3px;
+  border-bottom: 1px solid #aebfba;
+  background: repeating-linear-gradient(to top, transparent 0 35px, #edf2ef 35px 36px);
+}
+.bin {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font: 600 13px var(--mono);
+  color: var(--teal);
+}
+.bar {
+  background: #178579;
+  width: 100%;
+  max-width: 54px;
+  border-radius: 5px 5px 0 0;
+}
+.bin:hover .bar, .bin.active .bar { background: var(--dark); }
+.axis { justify-content: space-between; color: var(--muted); font: 13px var(--mono); }
+.axis span:only-child { margin: 0 auto; }
+.caption { margin-top: 7px; text-align: center; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 15px 0; }
+.stats > div { background: var(--page); border-radius: 8px; padding: 9px 14px; }
+.stats span { font-size: 13px; color: var(--muted); }
+.stats strong { display: block; font-size: 20px; line-height: 1.4; }
+.values { padding: 14px 0; }
+.value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.25fr minmax(32px, .42fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 42px;
+  font-size: 14px;
+}
+.value .track { height: 9px; }
+.value > :last-child { text-align: right; }
+.detail-footer {
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+  min-height: 47px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.detail-footer button, #reset { color: var(--teal); font-weight: 600; }
+.detail-footer button:hover, #reset:hover { text-decoration: underline; }
+#issue-count {
+  display: inline-block;
+  vertical-align: 2px;
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-size: 14px;
+  background: var(--dark);
+  color: white;
+}
+.filters { padding: 13px 22px; gap: 20px; flex-wrap: wrap; font-size: 14px; }
+.filters label { gap: 10px; }
+select { padding: 0 12px; width: 145px; }
+#reset { margin-left: auto; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+th, td { padding: 12px 24px; text-align: left; border-block: 1px solid var(--line); }
+th:first-child { width: 13%; }
+th:nth-child(2) { width: 18%; }
+th:nth-child(3) { width: 24%; }
+td:first-child:not(.no-result) { font-family: var(--mono); color: var(--teal); }
+.no-result { color: var(--muted); text-align: center; padding: 46px 8px; }
+.pager { justify-content: flex-end; gap: 12px; padding: 10px 24px; font-size: 14px; }
+.pager span { margin-right: auto; color: var(--muted); }
+.pager button { padding: 0 15px; border-radius: 8px; border: 1px solid var(--line); }
+.pager button:hover:enabled { background: var(--tint); }
+footer { margin: 24px 0 36px; line-height: 1.9; }
+@media (max-width: 1000px) {
+  .grid-row { padding-inline: 14px; gap: 8px; }
+  .metric { padding-inline: 8%; }
+  .metric strong { font-size: 29px; }
+  .metric.primary { gap: 6%; padding-inline: 6%; }
+  .panels { gap: 12px; grid-template-columns: 1.3fr 1fr; }
+  #detail { padding-inline: 16px; }
+  th, td { padding-inline: 14px; }
+}
+@media (max-width: 780px) {
+  .topbar { gap: 24px; min-height: 60px; }
+  nav { gap: 14px; }
+  .heading { margin: 20px 0; }
+  .summary { grid-template-columns: 1fr 1fr; }
+  .metric { padding: 15px 8%; }
+  .metric:nth-child(3)::before { display: none; }
+  .metric:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .metric.primary { padding-inline: 8%; gap: 8%; }
+  .ring { width: min(32%, 62px); }
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  .section-title { margin-top: 21px; }
+  #detail { scroll-margin-block: 12px; }
+  .filters { padding: 10px 14px; gap: 10px; }
+  select { width: 122px; }
+}
+@media (max-width: 560px) {
+  nav { display: none; }
+  .brand { font-size: 19px; gap: 8px; }
+  .brand svg { width: 25px; height: 25px; }
+  .heading { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .ring { display: none; }
+  .metric small { font-size: 12px; }
+  .metric strong { font-size: 28px; }
+  .search input { width: 145px; font-size: 16px; }
+  .grid-row { grid-template-columns: minmax(0, 1fr) 58px 54px 48px; font-size: 13px; }
+  .complete { justify-content: flex-start; }
+  .complete > :last-child { text-align: left; }
+  .complete .track, thead, #issues .hint { display: none; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .filters label { flex-direction: column; align-items: flex-start; gap: 4px; }
+  select { width: 100%; font-size: 16px; }
+  #reset { grid-column: span 2; margin: 0; background: var(--page); border-radius: 8px; }
+  tbody, tr { display: block; }
+  tr {
+    display: grid;
+    grid-template-columns: 55px 85px minmax(0, 1fr);
+    row-gap: 6px;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    padding: 12px 16px;
+  }
+  td { border: none; padding: 0; }
+  td:last-child { grid-column: 1/-1; color: var(--muted); }
+  .pager { border-top: 1px solid var(--line); padding-inline: 12px; gap: 6px; }
+  .pager button { padding-inline: 10px; }
+}
+@media print {
+  * { print-color-adjust: exact; }
+  header, .search, .detail-footer button, #reset, .pager button { display: none; }
+  .wrap { width: 100%; }
+  .card, #field-list { max-height: none; overflow: visible; }
+  #detail, tr, .field { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <div class="brand">
+        <svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true">
+          <circle cx="14" cy="14" r="11.4"/><path d="M22 22l9 9M3 11h22M3 17h22M11 3v22M17 3v22"/>
+        </svg>TableLens
+      </div>
+      <nav aria-label="报告章节"><a href="#fields">字段分析</a><a href="#issues">问题定位</a></nav>
+      <button id="print" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/>
+        </svg>打印当前视图
+      </button>
+    </div>
+  </header>
+  <noscript>离线报告需启用 JavaScript。也可以使用命令行查看摘要或 JSON 报告。</noscript>
+  <main class="wrap">
+    <div class="heading">
+      <div><div class="eyebrow">数据质量报告</div><h1 id="file"></h1></div>
+      <div class="meta"><span id="encoding"></span><span id="delimiter"></span></div>
+    </div>
+    <section class="summary card" aria-label="数据概览">
+      <div class="metric primary">
+        <div class="ring" id="ring" aria-hidden="true"></div>
+        <div><span>无问题行占比</span><strong id="rate"></strong><small id="clean"></small></div>
+      </div>
+      <div class="metric"><span>数据行</span><strong id="rows"></strong><small id="column-count"></small></div>
+      <div class="metric"><span>缺失单元格</span><strong id="missing"></strong><small id="incomplete"></small></div>
+      <div class="metric"><span>重复记录</span><strong id="duplicates"></strong><small>仅统计重复出现的行</small></div>
+    </section>
+
+    <section id="fields">
+      <div class="section-title">
+        <h2>字段分析</h2>
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>
+          </svg>
+          <input id="query" type="search" placeholder="查找字段" aria-label="查找字段">
+        </label>
+      </div>
+      <div class="panels">
+        <div class="card fields-card">
+          <div class="grid-row field-header" aria-hidden="true">
+            <span>字段名</span><span>推断类型</span><span>完整率</span><span>不同值</span>
+          </div>
+          <div id="field-list" aria-label="点击字段切换分布"></div>
+        </div>
+        <aside id="detail" class="card" aria-live="polite"></aside>
+      </div>
+    </section>
+
+    <section id="issues">
+      <div class="section-title"><h2>问题定位 <span id="issue-count"></span></h2>
+        <span class="hint">行号对应源文件的记录起始行</span>
+      </div>
+      <div class="card">
+        <div class="filters">
+          <label>类别<select id="kind">
+            <option value="">全部问题</option><option value="missing">缺失值</option>
+            <option value="duplicate">重复行</option><option value="width">列数不齐</option>
+            <option value="type">类型异常</option>
+          </select></label>
+          <label>字段<select id="column"><option value="">全部字段</option></select></label>
+          <button type="button" id="reset">清除筛选</button>
+        </div>
+        <table>
+          <thead><tr><th>行号</th><th>问题</th><th>字段</th><th>详情</th></tr></thead>
+          <tbody id="issue-list"></tbody>
+        </table>
+        <div class="pager">
+          <span id="status" role="status"></span>
+          <button type="button" id="prev">上一页</button>
+          <button type="button" id="next">下一页</button>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <p>空白、NA、N/A、NULL、NaN 均记为缺失。短行按表头补缺，超长行的多余字段不参与列统计。完全相同的记录从第二次出现起计为重复。</p>
+      <p>推断类型需覆盖至少 80% 的非缺失值，未达到时归为文本。完整率只衡量非缺失比例。无问题行表示本报告未标记问题的记录。</p>
+    </footer>
+  </main>
+  <script type="application/json" id="data">{"file": "rides.csv", "encoding": "utf-8", "delimiter": ",", "rows": 120, "duplicates": 3, "missing": 11, "affected": 17, "columns": [{"name": "日期", "kind": "date", "missing": 0, "distinct": 10, "invalid": 0, "top": [{"value": "2026-04-01", "count": 12}, {"value": "2026-04-02", "count": 12}, {"value": "2026-04-03", "count": 12}, {"value": "2026-04-04", "count": 12}, {"value": "2026-04-05", "count": 12}]}, {"name": "站点", "kind": "text", "missing": 0, "distinct": 4, "invalid": 0, "top": [{"value": "栖木公园", "count": 30}, {"value": "蓝桥书院", "count": 30}, {"value": "星岸码头", "count": 30}, {"value": "松风街", "count": 30}]}, {"name": "时段", "kind": "text", "missing": 0, "distinct": 3, "invalid": 0, "top": [{"value": "早高峰", "count": 42}, {"value": "午间", "count": 39}, {"value": "晚高峰", "count": 39}]}, {"name": "租出量", "kind": "number", "missing": 3, "distinct": 53, "invalid": 1, "numeric": {"min": 6.0, "max": 72.0, "mean": 43.46551724137931, "median": 45.0, "edges": [6.0, 13.333333333333332, 20.666666666666668, 28.0, 35.333333333333336, 42.666666666666664, 50.0, 57.333333333333336, 64.66666666666667, 72.0], "counts": [2, 10, 11, 13, 15, 18, 20, 19, 8]}}, {"name": "归还量", "kind": "number", "missing": 2, "distinct": 47, "invalid": 0, "numeric": {"min": 6.0, "max": 70.0, "mean": 39.80508474576271, "median": 41.0, "edges": [6.0, 13.11111111111111, 20.22222222222222, 27.333333333333332, 34.44444444444444, 41.55555555555556, 48.666666666666664, 55.77777777777778, 62.888888888888886, 70.0], "counts": [3, 12, 12, 11, 26, 18, 23, 7, 6]}}, {"name": "平均骑行时长 (分)", "kind": "number", "missing": 4, "distinct": 72, "invalid": 1, "numeric": {"min": 9.3, "max": 23.7, "mean": 15.849565217391305, "median": 15.7, "edges": [9.3, 10.9, 12.5, 14.100000000000001, 15.7, 17.3, 18.9, 20.5, 22.1, 23.7], "counts": [5, 12, 19, 20, 22, 19, 10, 6, 2]}}, {"name": "天气", "kind": "text", "missing": 2, "distinct": 3, "invalid": 0, "top": [{"value": "晴", "count": 48}, {"value": "阴", "count": 46}, {"value": "小雨", "count": 24}]}], "issues": [{"line": 6, "kind": "missing", "column": "租出量"}, {"line": 12, "kind": "width", "actual": 8, "expected": 7}, {"line": 20, "kind": "missing", "column": "归还量"}, {"line": 29, "kind": "missing", "column": "租出量"}, {"line": 33, "kind": "duplicate", "first": 32}, {"line": 39, "kind": "missing", "column": "平均骑行时长 (分)"}, {"line": 46, "kind": "type", "column": "租出量", "value": "待核实", "expected": "number"}, {"line": 50, "kind": "missing", "column": "天气"}, {"line": 58, "kind": "width", "actual": 6, "expected": 7}, {"line": 58, "kind": "missing", "column": "天气"}, {"line": 73, "kind": "missing", "column": "平均骑行时长 (分)"}, {"line": 84, "kind": "duplicate", "first": 83}, {"line": 88, "kind": "missing", "column": "归还量"}, {"line": 91, "kind": "missing", "column": "平均骑行时长 (分)"}, {"line": 102, "kind": "missing", "column": "租出量"}, {"line": 109, "kind": "duplicate", "first": 108}, {"line": 110, "kind": "missing", "column": "平均骑行时长 (分)"}, {"line": 120, "kind": "type", "column": "平均骑行时长 (分)", "value": "待核实", "expected": "number"}]}</script>
+  <script>"use strict";
+
+const $ = id => document.getElementById(id);
+const report = JSON.parse($("data").textContent);
+const { rows, columns, issues, affected } = report;
+const labels = {
+  text: "文本", number: "数值", boolean: "布尔", empty: "空列", date: "日期",
+  missing: "缺失值", duplicate: "重复行", type: "类型异常", width: "列数不齐"
+};
+const fmt = value => {
+  const magnitude = Math.abs(value);
+  if (magnitude > 1e9 || (magnitude && magnitude < 0.001)) return value.toExponential(3);
+  return value.toLocaleString("zh-CN", {maximumFractionDigits: 3});
+};
+function ratio(value) {
+  if (!rows) return "—";
+  const percent = 100 * value / rows;
+  if (value && percent < 0.1) return "<0.1%";
+  if (value < rows && percent > 99.9) return ">99.9%";
+  return Number(percent.toFixed(1)) + "%";
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function overview() {
+  const names = {",": "逗号", "\t": "制表符", ";": "分号", "|": "竖线"};
+  document.title = report.file + " · TableLens";
+  $("file").textContent = report.file;
+  $("encoding").textContent = report.encoding.toUpperCase();
+  $("delimiter").textContent = "分隔符 · " + (names[report.delimiter] || report.delimiter);
+  $("ring").style.setProperty("--portion", rows ? 100 * (rows - affected) / rows + "%" : "0%");
+  $("rate").textContent = ratio(rows - affected);
+  $("clean").textContent = fmt(affected) + " 行需检查";
+  $("rows").textContent = fmt(rows);
+  $("column-count").textContent = fmt(columns.length) + " 个字段";
+  $("missing").textContent = fmt(report.missing);
+  $("incomplete").textContent = "涉及 " + fmt(columns.filter(c => c.missing).length) + " 个字段";
+  $("duplicates").textContent = fmt(report.duplicates);
+  $("issue-count").textContent = fmt(issues.length);
+  $("print").onclick = () => window.print();
+}
+
+function bar(value) {
+  const track = el("span", undefined, "track");
+  const fill = el("span");
+  fill.style.width = value + "%";
+  track.append(fill);
+  return track;
+}
+
+function histogram(stats) {
+  const { counts, edges } = stats;
+  const chart = el("div", undefined, "histogram");
+  const caption = el("div", "各区间记录数 · 最后一区间包含右端点", "caption");
+  const max = Math.max(...counts);
+  counts.forEach((count, i) => {
+    const col = el("button", undefined, "bin");
+    const info = "[" + fmt(edges[i]) + ", " + fmt(edges[i + 1])
+      + (i === counts.length - 1 ? "]" : ")") + " · " + fmt(count) + " 条记录";
+    col.setAttribute("aria-label", info);
+    const fill = el("span", undefined, "bar");
+    fill.style.height = 78 * count / max + "%";
+    const label = count < 1000 ? count : count.toLocaleString("en", {notation: "compact"});
+    col.append(el("span", label), fill);
+    col.onmouseenter = col.onfocus = col.onclick = () => {
+      chart.querySelectorAll(".active").forEach(bin => bin.classList.remove("active"));
+      col.classList.add("active");
+      caption.textContent = info;
+    };
+    chart.append(col);
+  });
+  const axis = el("div", undefined, "axis");
+  axis.append(el("span", fmt(stats.min)));
+  if (stats.max !== stats.min) axis.append(el("span", fmt(stats.max)));
+  return [chart, axis, caption];
+}
+
+function commonValues(column) {
+  const list = el("div", undefined, "values");
+  const total = rows - column.missing;
+  for (const {value, count} of column.top) {
+    const item = el("div", undefined, "value");
+    const name = el("span", value, "clip");
+    name.title = value;
+    item.append(name, bar(count * 100 / total), el("span", fmt(count)));
+    list.append(item);
+  }
+  if (!total) list.append(el("p", "暂无非缺失值。", "hint"));
+  return list;
+}
+
+function showDetail(column) {
+  const detail = $("detail");
+  const heading = el("div", undefined, "detail-title");
+  const title = el("h3", column.name);
+  heading.append(title, el("span", labels[column.kind], "tag " + column.kind));
+  detail.replaceChildren(heading);
+
+  const stats = column.numeric;
+  const text = stats ? "数值分布" : "常见取值 · 最多 5 项";
+  const size = rows - column.missing - (stats ? column.invalid : 0);
+  detail.append(el("div", text + "　/　" + fmt(size) + " 条", "subtitle"));
+  if (stats) {
+    detail.append(...histogram(stats));
+    const metrics = el("div", undefined, "stats");
+    for (const [label, value] of [["均值", stats.mean], ["中位数", stats.median]]) {
+      const pair = el("div");
+      pair.append(el("span", label), el("strong", fmt(value)));
+      metrics.append(pair);
+    }
+    detail.append(metrics);
+  } else {
+    detail.append(commonValues(column));
+  }
+
+  const footer = el("div", undefined, "detail-footer");
+  footer.append(el("span", fmt(column.missing) + " 个缺失 · " + fmt(column.invalid) + " 个类型异常"));
+  if (column.missing || column.invalid) {
+    const inspect = el("button", "查看问题 →");
+    inspect.onclick = () => {
+      $("column").value = column.name;
+      $("kind").value = "";
+      filterIssues();
+      $("issues").scrollIntoView();
+      $("kind").focus({preventScroll: true});
+    };
+    footer.append(inspect);
+  }
+  detail.append(footer);
+}
+
+let selected = columns.find(c => c.kind === "number") || columns[0];
+
+function drawFields() {
+  const list = $("field-list");
+  const query = $("query").value.toLowerCase().trim();
+  const matches = columns.filter(c => c.name.toLowerCase().includes(query));
+  list.replaceChildren();
+  if (!matches.length) {
+    list.append(el("p", "没有匹配的字段", "no-result"));
+    $("detail").replaceChildren(el("p", "清空搜索框可查看所有字段。", "no-result"));
+    return;
+  }
+  if (!matches.includes(selected)) selected = matches[0];
+  matches.forEach(column => {
+    const row = el("button", undefined, "grid-row field");
+    const title = el("span", column.name, "clip");
+    title.title = column.name;
+    const complete = el("span", undefined, "complete");
+    const present = rows - column.missing;
+    complete.append(bar(rows ? 100 * present / rows : 0), el("span", ratio(present)));
+    const distinct = fmt(column.distinct);
+    row.append(title, el("span", labels[column.kind], "tag " + column.kind),
+               complete, el("span", distinct));
+    row.setAttribute("aria-pressed", String(selected === column));
+    row.setAttribute("aria-label", [column.name, labels[column.kind], "完整率 " + ratio(present),
+                                    "不同值 " + distinct].join("，"));
+    row.onclick = () => {
+      selected = column;
+      list.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+      row.setAttribute("aria-pressed", "true");
+      showDetail(column);
+      if (window.matchMedia("(max-width: 780px)").matches) {
+        $("detail").scrollIntoView({block: "nearest"});
+      }
+    };
+    list.append(row);
+  });
+  showDetail(selected);
+}
+
+function explain(issue) {
+  switch (issue.kind) {
+    case "width": return "应有 " + issue.expected + " 列，实际 " + issue.actual + " 列";
+    case "duplicate": return "与第 " + issue.first + " 行相同";
+    case "type": return "预期" + labels[issue.expected] + "，实际为 “" + issue.value + "”";
+    case "missing": return "值缺失或该行缺少此列";
+  }
+}
+
+const pageSize = 8;
+let page = 0;
+let filtered = [];
+
+function filterIssues() {
+  const kind = $("kind").value;
+  const name = $("column").value;
+  filtered = issues.filter(i => (!kind || kind === i.kind) && (!name || name === i.column));
+  page = 0;
+  drawIssues();
+}
+
+function drawIssues() {
+  const table = $("issue-list");
+  const start = page * pageSize;
+  const end = Math.min(start + pageSize, filtered.length);
+  table.replaceChildren();
+  for (const issue of filtered.slice(start, end)) {
+    const row = el("tr");
+    const type = el("td");
+    type.append(el("span", labels[issue.kind], "tag " + issue.kind));
+    row.append(el("td", "L" + issue.line), type, el("td", issue.column || "整行"),
+               el("td", explain(issue)));
+    table.append(row);
+  }
+  if (!filtered.length) {
+    const row = el("tr");
+    const message = issues.length ? "此筛选条件下没有问题。" : "本次检查未发现问题。";
+    const cell = el("td", message, "no-result");
+    cell.colSpan = 4;
+    row.append(cell);
+    table.append(row);
+  }
+  $("status").textContent = filtered.length ?
+    fmt(start + 1) + "–" + fmt(end) + " / " + fmt(filtered.length) + " 项" : "0 项";
+  $("prev").disabled = page === 0;
+  $("next").disabled = end === filtered.length;
+}
+
+for (const column of columns) {
+  const option = el("option", column.name);
+  option.value = column.name;
+  $("column").append(option);
+}
+$("column").onchange = $("kind").onchange = filterIssues;
+$("reset").onclick = () => {
+  $("kind").value = $("column").value = "";
+  filterIssues();
+};
+$("prev").onclick = () => { page--; drawIssues(); };
+$("next").onclick = () => { page++; drawIssues(); };
+$("query").oninput = drawFields;
+overview();
+drawFields();
+filterIssues();
+</script>
+</body>
+</html>

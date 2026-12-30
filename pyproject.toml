@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tablelens-csv"
+version = "0.1.0"
+description = "Inspect CSV quality and generate self-contained, interactive HTML reports."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["csv", "data-quality", "profiling", "offline"]
+
+[project.scripts]
+tablelens = "tablelens.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/JustZiyu/table-lens"
+
+[tool.setuptools]
+packages = ["tablelens"]
+
+[tool.setuptools.package-data]
+tablelens = ["report.html", "report.css", "report.js"]
